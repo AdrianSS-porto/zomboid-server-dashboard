@@ -1,0 +1,835 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<title>__SERVER_TITLE__</title>
+<style>
+:root { --bg:#f4f6f9; --card:#fff; --text:#1b2230; --muted:#667085; --line:#e2e6ec; --accent:#3b5bdb; --ok:#2f9e44; --warn:#d9780f; --bad:#d6336c; --info:#1c7ed6; }
+@media (prefers-color-scheme: dark) { :root { --bg:#10131a; --card:#1a1f29; --text:#e6e9ef; --muted:#9aa3b2; --line:#29303c; --accent:#7b93ff; --ok:#51cf66; --warn:#ffa94d; --bad:#f783ac; --info:#74c0fc; } }
+* { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+html { -webkit-text-size-adjust:100%; }
+body { margin:0; font:15px/1.5 system-ui,"Segoe UI",Roboto,sans-serif; background:var(--bg); color:var(--text); padding-bottom:env(safe-area-inset-bottom); }
+.hide { display:none !important; }
+header { position:sticky; top:0; z-index:5; display:flex; align-items:center; gap:10px; padding:12px 16px; background:var(--card); border-bottom:1px solid var(--line); }
+header h1 { font-size:17px; margin:0; flex:1; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.pill { padding:4px 12px; border-radius:99px; font-weight:650; font-size:13px; color:#fff; white-space:nowrap; }
+.online { background:var(--ok); } .starting { background:var(--warn); } .offline { background:var(--bad); }
+.who { color:var(--muted); font-size:13px; white-space:nowrap; }
+nav { display:flex; gap:2px; padding:0 12px; overflow-x:auto; background:var(--card); border-bottom:1px solid var(--line); scrollbar-width:none; }
+nav::-webkit-scrollbar { display:none; }
+nav button { flex:0 0 auto; border:0; background:none; padding:12px 14px; color:var(--muted); font:inherit; cursor:pointer; border-bottom:3px solid transparent; }
+nav button.on { color:var(--text); border-color:var(--accent); font-weight:650; }
+main { padding:16px; max-width:1200px; margin:0 auto; }
+.grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(240px,1fr)); gap:14px; }
+.card { background:var(--card); border:1px solid var(--line); border-radius:14px; padding:14px 16px; min-width:0; overflow-wrap:anywhere; }
+header h1 { min-width:0; }
+header .btn, header .pill { flex:0 0 auto; }
+.card h3 { margin:0 0 8px; font-size:12px; text-transform:uppercase; letter-spacing:.05em; color:var(--muted); }
+.big { font-size:26px; font-weight:700; line-height:1.2; }
+.row { display:flex; justify-content:space-between; gap:12px; padding:4px 0; }
+.row > span:last-child { text-align:right; word-break:break-word; }
+.muted { color:var(--muted); }
+.btn { border:1px solid var(--line); background:var(--card); color:var(--text); padding:10px 16px; min-height:44px; border-radius:10px; font:inherit; cursor:pointer; }
+.btn:hover:not(:disabled) { border-color:var(--accent); }
+.btn:disabled { opacity:.45; cursor:not-allowed; }
+.btn.primary { background:var(--accent); color:#fff; border-color:var(--accent); }
+.btn.danger { color:var(--bad); }
+.actions { display:flex; flex-wrap:wrap; gap:8px; margin-top:6px; }
+.hint { margin-top:10px; font-size:13px; color:var(--muted); }
+.msg { margin:0 0 14px; padding:10px 14px; border-radius:10px; background:var(--card); border:1px solid var(--line); }
+.msg.bad { border-color:var(--bad); }
+.warn-banner { margin:0 0 14px; padding:10px 14px; border-radius:10px; background:rgba(217,120,15,.12); border:1px solid var(--warn); }
+.events { display:flex; flex-direction:column; gap:2px; max-height:340px; overflow:auto; }
+.ev { display:flex; gap:10px; align-items:baseline; padding:6px 2px; border-bottom:1px solid var(--line); }
+.ev:last-child { border-bottom:0; }
+.ev .t { color:var(--muted); font-size:12.5px; min-width:3.2em; font-variant-numeric:tabular-nums; }
+.dot { width:9px; height:9px; border-radius:50%; flex:0 0 9px; align-self:center; }
+.dot.join { background:var(--ok); } .dot.leave { background:var(--muted); } .dot.refused { background:var(--bad); } .dot.chat { background:var(--info); }
+.ev .x { flex:1; word-break:break-word; }
+.plist { list-style:none; margin:8px 0 0; padding:0; }
+.plist li { display:flex; justify-content:space-between; align-items:baseline; gap:8px; padding:3px 0; }
+.plist .pname { min-width:0; overflow-wrap:anywhere; }
+.plist .pinfo { display:flex; gap:10px; align-items:baseline; flex:0 0 auto; }
+.ping { font-weight:650; font-variant-numeric:tabular-nums; font-size:13px; }
+.ping.ok { color:var(--ok); } .ping.warn { color:var(--warn); } .ping.bad { color:var(--bad); }
+.bar { display:flex; flex-wrap:wrap; gap:8px; margin-bottom:12px; align-items:center; }
+input[type=text], input[type=password], input[type=number], select, textarea { padding:10px 12px; min-height:44px; border:1px solid var(--line); background:var(--card); color:var(--text); border-radius:10px; font:inherit; max-width:100%; }
+input[type=checkbox] { width:18px; height:18px; }
+pre.log { margin:0; padding:10px; background:var(--card); border:1px solid var(--line); border-radius:12px; overflow:auto; max-height:64vh; font:12.5px/1.45 Consolas,ui-monospace,monospace; }
+pre.log div { white-space:pre-wrap; word-break:break-word; }
+.l-err { color:var(--bad); } .l-warn { color:var(--warn); }
+table { width:100%; border-collapse:collapse; }
+td, th { padding:8px; border-bottom:1px solid var(--line); vertical-align:top; text-align:left; }
+td.k { white-space:nowrap; font-family:Consolas,monospace; font-size:13px; width:1%; }
+td input[type=text], td input[type=number], td textarea { width:100%; }
+td.d { color:var(--muted); font-size:12.5px; }
+tr.sec td { font-weight:650; background:var(--bg); }
+tr.changed td { background:rgba(59,91,219,.10); }
+.login { max-width:380px; margin:12vh auto 0; padding:0 16px; }
+.login h1 { font-size:22px; margin:0 0 4px; }
+.login label { display:block; margin:12px 0 4px; font-size:13px; color:var(--muted); }
+.login input { width:100%; }
+.login .btn { width:100%; margin-top:16px; }
+.small { font-size:13px; }
+.lst { display:flex; flex-direction:column; gap:8px; min-width:0; }
+.setbar { position:sticky; top:var(--hh,56px); z-index:4; background:var(--bg); padding:8px 0; margin:0 0 6px; }
+td.v { min-width:230px; width:34%; }
+.def { display:flex; gap:10px; align-items:center; margin-top:2px; }
+.lnk { border:0; background:none; color:var(--accent); font:inherit; font-size:13px; padding:2px 4px; cursor:pointer; text-decoration:underline; }
+.sw-wrap { display:flex; align-items:center; gap:10px; min-height:44px; }
+.sw { width:46px; height:26px; border-radius:99px; border:1px solid var(--line); background:var(--line); position:relative; cursor:pointer; padding:0; flex:0 0 auto; }
+.sw::after { content:''; position:absolute; top:2px; left:2px; width:20px; height:20px; border-radius:50%; background:#fff; transition:left .15s; box-shadow:0 1px 2px rgba(0,0,0,.3); }
+.sw.on { background:var(--ok); border-color:var(--ok); } .sw.on::after { left:22px; }
+.sw:focus-visible, .lnk:focus-visible, .lst .ib:focus-visible { outline:2px solid var(--accent); outline-offset:2px; }
+.lst-desc { margin-bottom:6px; }
+#settbl, #sbtbl { display:grid; grid-template-columns:230px minmax(0,1fr); gap:16px; align-items:start; }
+#settbl > .card.muted, #sbtbl > .card.muted { grid-column:1 / -1; }
+#sbtbl .stabs { max-height:calc(100vh - 180px); overflow:auto; }
+#sbtbl .stab > span:first-child { overflow-wrap:anywhere; }
+#sbtbl select { width:100%; }
+.crash { border-color:var(--bad); background:rgba(214,51,108,.12); }
+.crash .ct { font-weight:650; }
+.crash pre { margin:8px 0 0; padding:8px; background:var(--card); border:1px solid var(--line); border-radius:8px; font:12px/1.4 Consolas,ui-monospace,monospace; white-space:pre-wrap; word-break:break-word; max-height:140px; overflow:auto; }
+.sched-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(180px,1fr)); gap:12px; margin:8px 0; }
+.sched-grid label, .sched-opts label { display:flex; flex-direction:column; gap:4px; font-size:13px; color:var(--muted); }
+.sched-opts { display:flex; flex-wrap:wrap; gap:6px 18px; margin:4px 0 8px; }
+.sched-opts label { flex-direction:row; align-items:center; gap:8px; color:var(--text); font-size:14px; }
+input[type=time] { padding:10px 12px; min-height:44px; border:1px solid var(--line); background:var(--card); color:var(--text); border-radius:10px; font:inherit; max-width:100%; }
+.l-info { color:var(--info); }
+.ban { display:flex; justify-content:space-between; align-items:flex-start; gap:14px; margin-bottom:10px; }
+.ban-main { min-width:0; display:flex; flex-direction:column; gap:4px; }
+.ban-name { font-weight:650; font-size:16px; overflow-wrap:anywhere; }
+.ban-id { font-family:Consolas,ui-monospace,monospace; }
+.ban-chips { display:flex; flex-wrap:wrap; gap:6px; }
+.chip { background:rgba(214,51,108,.14); color:var(--bad); border:1px solid var(--bad); border-radius:99px; padding:1px 10px; font-size:12.5px; overflow-wrap:anywhere; }
+.ban > .btn { flex:0 0 auto; }
+@media (max-width:640px) { .ban { flex-direction:column; } .ban > .btn { width:100%; } }
+.stabs { grid-column:1; grid-row:1; display:flex; flex-direction:column; gap:2px; position:sticky; top:calc(var(--hh,56px) + 76px); background:var(--card); border:1px solid var(--line); border-radius:14px; padding:6px; }
+.stabpanel { grid-column:2; grid-row:1; }
+.stab { display:flex; align-items:center; gap:8px; width:100%; text-align:left; border:0; background:none; color:var(--muted); font:inherit; padding:9px 12px; min-height:40px; border-radius:9px; cursor:pointer; }
+.stab > span:first-child { flex:1; min-width:0; }
+.stab:hover { background:var(--bg); color:var(--text); }
+.stab.on { background:color-mix(in srgb, var(--accent) 16%, transparent); color:var(--text); font-weight:650; }
+.stab:focus-visible { outline:2px solid var(--accent); outline-offset:-2px; }
+.stab-n { color:var(--muted); font-size:12px; font-weight:400; min-width:1.5em; text-align:right; }
+@media (max-width:860px) {
+  #settbl, #sbtbl { display:block; }
+  #sbtbl .stabs { max-height:190px; overflow:auto; }
+  .stabs { position:static; flex-direction:row; flex-wrap:wrap; gap:6px; background:none; border:0; padding:0; margin:0 0 12px; }
+  .stab { width:auto; border:1px solid var(--line); border-radius:99px; background:var(--card); padding:4px 10px; min-height:34px; font-size:14px; gap:6px; }
+  .stab.on { border-color:var(--accent); }
+  .stab > span:first-child { flex:0 1 auto; }
+}
+.acc-b { background:var(--accent); color:#fff; border-radius:99px; padding:1px 8px; font-size:12px; font-weight:600; }
+.acc-b:empty { display:none; }
+.lst-head { display:flex; flex-wrap:wrap; gap:8px; align-items:center; }
+.lst-head input { flex:1 1 160px; }
+.lst-box { max-height:280px; overflow:auto; border:1px solid var(--line); border-radius:10px; background:var(--bg); padding:4px; }
+.lst-row { display:flex; align-items:center; gap:6px; padding:3px 6px; border-radius:6px; }
+.lst-row:hover { background:var(--card); }
+.lst-row.dup { background:rgba(217,120,15,.15); }
+.lst-row .n { color:var(--muted); font-size:12px; min-width:2.2em; text-align:right; font-variant-numeric:tabular-nums; }
+.lst-row .nm { font-family:system-ui,"Segoe UI",Roboto,sans-serif; font-size:12.5px; color:var(--muted); }
+.lst-row .v { flex:1; min-width:0; overflow-wrap:anywhere; font-family:Consolas,monospace; font-size:13px; }
+.lst .ib { border:1px solid var(--line); background:var(--card); color:var(--text); border-radius:6px; width:30px; height:30px; padding:0; cursor:pointer; font:inherit; line-height:1; }
+.lst .ib:hover:not(:disabled) { border-color:var(--accent); }
+.lst .ib:disabled { opacity:.3; cursor:default; }
+.lst-add { display:flex; gap:8px; align-items:stretch; }
+.lst-add textarea { flex:1; min-height:44px; resize:vertical; }
+.copy { font-family:Consolas,monospace; font-size:13px; word-break:break-all; }
+@media (max-width:640px) {
+  main { padding:12px; }
+  .big { font-size:24px; }
+  .actions .btn { flex:1 1 45%; }
+  .bar > * { flex:1 1 auto; }
+  table, tbody, tr, td { display:block; width:100%; }
+  td.k { padding-bottom:0; border:0; width:100%; white-space:normal; overflow-wrap:anywhere; }
+  td.d { overflow-wrap:anywhere; }
+  td.v { min-width:0; width:100%; }
+  td.d { padding-top:0; }
+  tr { border-bottom:1px solid var(--line); padding:6px 0; }
+  td { border:0; }
+  .who { display:none; }
+}
+</style>
+</head>
+<body>
+
+<div id="v-login" class="login hide">
+  <h1>__SERVER_TITLE__</h1><div class="muted">Please log in.</div>
+  <div id="lmsg" class="msg bad hide" style="margin-top:12px"></div>
+  <label for="lu">Username</label><input id="lu" type="text" autocomplete="username" autocapitalize="none">
+  <label for="lp">Password</label><input id="lp" type="password" autocomplete="current-password">
+  <button class="btn primary" id="lbtn">Log in</button>
+</div>
+
+<div id="v-setup" class="login hide">
+  <h1>Set up the dashboard</h1><div class="muted">Create the first admin account.</div>
+  <div id="smsg" class="msg hide" style="margin-top:12px"></div>
+  <div id="snote" class="warn-banner hide" style="margin-top:12px">First-time setup can only be done on the server PC (__HOST_NAME__) itself. Open this page there.</div>
+  <div id="sform">
+    <label for="su">Username</label><input id="su" type="text" autocomplete="username" autocapitalize="none">
+    <label for="sp">Password (10 characters or more)</label><input id="sp" type="password" autocomplete="new-password">
+    <button class="btn primary" id="sbtn">Create admin account</button>
+  </div>
+</div>
+
+<div id="v-app" class="hide">
+<header>
+  <h1 id="title">__SERVER_TITLE__</h1>
+  <span id="pill" class="pill offline">...</span>
+  <span class="who" id="who"></span>
+  <button class="btn small" id="logout" style="min-height:36px;padding:6px 12px">Log out</button>
+</header>
+<nav id="nav">
+  <button data-tab="over" class="on">Overview</button>
+  <button data-tab="logs" class="adm">Logs</button>
+  <button data-tab="set" class="adm">Settings</button>
+  <button data-tab="sandbox" class="adm">Sandbox &amp; mods</button>
+  <button data-tab="users" class="adm">Accounts</button>
+  <button data-tab="bans" class="adm">Bans</button>
+  <button data-tab="audit" class="adm">Audit log</button>
+</nav>
+<main>
+  <div id="msg" class="msg hide"></div>
+
+  <section id="tab-over">
+    <div id="crash" class="warn-banner crash hide" role="alert"></div>
+    <div id="problem" class="warn-banner hide"></div>
+    <div class="grid">
+      <div class="card"><h3>Status</h3><div class="big" id="stateText">-</div>
+        <div class="row"><span class="muted">Uptime</span><span id="uptime">-</span></div>
+        <div class="row"><span class="muted">Game version</span><span id="ver">-</span></div>
+        <div class="row"><span class="muted">Mods</span><span id="mods">-</span></div>
+        <div class="row adm"><span class="muted">Memory</span><span id="mem">-</span></div>
+        <div class="row adm"><span class="muted">Last saved</span><span id="save">-</span></div>
+      </div>
+      <div class="card"><h3>Players online</h3><div class="big" id="pcount">0</div><div class="muted" id="pmax"></div><ul class="plist" id="plist"></ul></div>
+      <div class="card"><h3>Connect in game</h3><div id="addr"></div><div class="row"><span class="muted">Port</span><span>__GAME_PORT__</span></div>
+        <div class="hint">Dashboard link over Tailscale:<div class="copy" id="dashurl">-</div></div></div>
+    </div>
+
+    <div class="card adm" style="margin-top:14px"><h3>Controls</h3>
+      <div class="actions">
+        <button class="btn primary" data-act="start" id="b-start">Start server</button>
+        <button class="btn" data-act="save" id="b-save">Save world</button>
+        <button class="btn danger" data-act="stop" id="b-stop">Save and stop</button>
+        <button class="btn" data-act="updatemods" id="b-update">Update mods</button>
+        <button class="btn" data-act="backup" id="b-backup">Backup world</button>
+        <button class="btn" data-act="enablercon" id="b-rcon">Enable RCON</button>
+      </div>
+      <div class="hint" id="why"></div>
+      <div class="hint">Recent backups: <span id="backups">none yet</span>. Only the newest __KEEP_BACKUPS__ are kept: when a new backup finishes, the oldest one is deleted automatically.</div>
+    </div>
+
+    <div class="card adm" style="margin-top:14px"><h3>Scheduled restart</h3>
+      <div class="sw-wrap"><button class="sw" id="sc-en" type="button" role="switch" aria-label="Scheduled restart"></button><span id="sc-enl" class="muted"></span></div>
+      <div class="sched-grid">
+        <label>Restart at<input type="time" id="sc-time" value="03:00"></label>
+        <label>Warn players (minutes before)<input type="text" id="sc-warn" value="5, 1" inputmode="numeric" placeholder="5, 1"></label>
+      </div>
+      <div class="sched-opts">
+        <label><input type="checkbox" id="sc-backup" checked> Back up the world after it stops</label>
+        <label><input type="checkbox" id="sc-upd"> Update mods after it stops</label>
+      </div>
+      <div class="actions"><button class="btn primary" id="sc-save" type="button">Save schedule</button></div>
+      <div class="hint" id="sc-status"></div>
+      <div class="hint">Order: warning messages to players who are online, save, quit, backup, mod update (if ticked), start. It never kills the server: if it has not stopped after 6 minutes it gives up and leaves it running.</div>
+    </div>
+
+    <div class="card adm" style="margin-top:14px"><h3>Crash recovery</h3>
+      <div class="sw-wrap"><button class="sw" id="au-en" type="button" role="switch" aria-label="Auto-start after a crash"></button><span id="au-enl" class="muted"></span></div>
+      <div class="hint" id="au-status"></div>
+      <div class="hint">When on: if the server stops and the dashboard did not stop it, it starts again after 2 minutes, at most 3 times per hour. The dashboard cannot tell a crash from you typing <b>quit</b> in the server window, so before you stop the server that way, turn this off (or press Cancel on the red banner within 2 minutes).</div>
+    </div>
+
+    <div class="card adm" style="margin-top:14px"><h3>Discord notifications</h3>
+      <div id="nt-status" class="muted"></div>
+      <div class="actions"><button class="btn" id="nt-test" type="button">Send test message</button></div>
+      <div class="hint">Messages are sent to your Discord bot for: player joins, player deaths, server stopped, server online and ready (also after a crash), server crash (pings you), server stuck loading (pings you), restart warnings, mod updates, auto-start tried or gave up (gave up pings you), scheduled restart skipped or failed (failed pings you). They never contain passwords or IP addresses. The key is kept in <b>notify.json</b> on the PC and is never shown here.</div>
+    </div>
+
+    <div class="card" style="margin-top:14px"><h3>Recent activity</h3><div class="events" id="events"></div></div>
+  </section>
+
+  <section id="tab-logs" class="hide">
+    <div class="bar">
+      <select id="logfile">
+        <option value="server">Server log</option><option value="user">Players</option><option value="chat">Chat</option>
+        <option value="connections">Connections</option><option value="cmd">Admin commands</option><option value="pvp">PvP</option><option value="perk">Skills</option>
+      </select>
+      <select id="loglines"><option>100</option><option selected>300</option><option>1000</option><option>2000</option></select>
+      <input type="text" id="logq" placeholder="Filter text, press Enter">
+      <button class="btn" id="logrefresh">Refresh</button>
+      <label><input type="checkbox" id="logauto"> auto refresh</label>
+    </div>
+    <div class="muted small" id="logmeta" style="margin-bottom:8px"></div>
+    <pre class="log" id="logbox">Loading...</pre>
+  </section>
+
+  <section id="tab-bans" class="hide">
+    <div class="bar"><button class="btn" id="bansrefresh" type="button">Refresh</button><span id="bansmeta" class="muted small"></span></div>
+    <div class="warn-banner hide" id="banswarn"></div>
+    <div id="banlist"></div>
+    <div class="hint">This list is read from the server database. Unbanning asks the running server to lift every ban that player has (account, Steam ID and IP), so the server must be running. Banning is still done in game or in the server console.</div>
+  </section>
+
+  <section id="tab-audit" class="hide">
+    <div class="bar">
+      <input type="text" id="auditq" placeholder="Filter (user, action, IP), press Enter">
+      <select id="auditlines"><option>100</option><option selected>300</option><option>1000</option><option>2000</option></select>
+      <button class="btn" id="auditrefresh">Refresh</button>
+      <label><input type="checkbox" id="auditauto"> auto refresh</label>
+    </div>
+    <div class="muted small" id="auditmeta" style="margin-bottom:8px"></div>
+    <pre class="log" id="auditbox">Loading...</pre>
+  </section>
+
+  <section id="tab-set" class="hide">
+    <div class="bar setbar">
+      <input type="text" id="setq" placeholder="Find a setting..." style="flex:2 1 200px">
+      <span id="setcount" class="muted small"></span>
+      <button class="btn hide" id="setdiscard">Discard</button>
+      <button class="btn primary" id="setsave">Save changes</button>
+    </div>
+    <div class="warn-banner hide" id="setwarn">The server is running. Stop it before saving, or your changes will be overwritten when it shuts down.</div>
+    <div id="settbl"></div>
+    <div class="hint">Passwords and tokens are hidden and cannot be edited here. A backup of the old file is kept every time you save.</div>
+  </section>
+
+  <section id="tab-sandbox" class="hide">
+    <div class="bar setbar">
+      <input type="text" id="sbq" placeholder="Find a sandbox or mod setting..." style="flex:2 1 200px">
+      <span id="sbcount" class="muted small"></span>
+      <button class="btn hide" id="sbdiscard" type="button">Discard</button>
+      <button class="btn primary" id="sbsave" type="button">Save changes</button>
+    </div>
+    <div class="warn-banner hide" id="sbwarn">The server is running. Stop it before saving.</div>
+    <div id="sbtbl"></div>
+    <div class="hint">These are the game's sandbox options and the server-side options of your mods (__SERVER_NAME___SandboxVars.lua). Changes apply when the server next starts. Some options only affect a new world or areas nobody has visited yet. A backup of the old file is kept every time you save.</div>
+  </section>
+
+  <section id="tab-users" class="hide">
+    <div class="card"><h3>Accounts</h3><div id="ulist"></div></div>
+    <div class="card" style="margin-top:14px"><h3>Add an account</h3>
+      <div class="bar">
+        <input type="text" id="nu" placeholder="Username" autocapitalize="none" style="flex:1 1 160px">
+        <input type="password" id="np" placeholder="Password (10+ characters)" autocomplete="new-password" style="flex:1 1 200px">
+        <select id="nr"><option value="viewer">Viewer (status only)</option><option value="admin">Admin (everything)</option></select>
+        <button class="btn primary" id="nadd">Add</button>
+      </div>
+      <div class="hint">Viewers see status, players and activity only. They cannot see logs, settings or controls.</div>
+    </div>
+  </section>
+</main>
+</div>
+
+<script>
+const $ = id => document.getElementById(id);
+const el = (tag, text, cls) => { const e = document.createElement(tag); if (text != null) e.textContent = text; if (cls) e.className = cls; return e; };
+let role = null, me = '', status = null, tab = 'over';
+
+async function api(path, body) {
+  const opt = body === undefined ? {} : { method: 'POST', headers: { 'X-PZ': '1', 'Content-Type': 'application/json' }, body: JSON.stringify(body) };
+  const r = await fetch(path, opt);
+  if (r.status === 401) { showLogin(); throw new Error('Please log in.'); }
+  return r.json();
+}
+function fixHH() { document.documentElement.style.setProperty('--hh', document.querySelector('header').offsetHeight + 'px'); }
+function show(id) { for (const v of ['v-login', 'v-setup', 'v-app']) $(v).classList.toggle('hide', v !== id); }
+function say(text, bad) { const m = $('msg'); m.textContent = text; m.className = 'msg' + (bad ? ' bad' : ''); clearTimeout(say.t); say.t = setTimeout(() => m.classList.add('hide'), 12000); }
+function dur(s) { if (s == null) return '-'; const d = Math.floor(s / 86400), h = Math.floor(s % 86400 / 3600), m = Math.floor(s % 3600 / 60); return d ? d + 'd ' + h + 'h' : h ? h + 'h ' + m + 'm' : m + 'm'; }
+
+async function boot() {
+  try {
+    const s = await (await fetch('/api/session')).json();
+    if (s.setupNeeded) { showSetup(s.canSetup); return; }
+    if (!s.loggedIn) { showLogin(); return; }
+    enter(s.user, s.role);
+  } catch (e) { showLogin(); }
+}
+function showLogin() { show('v-login'); $('lp').value = ''; clearInterval(showLogin.t); }
+function showSetup(can) { show('v-setup'); $('sform').classList.toggle('hide', !can); $('snote').classList.toggle('hide', can); }
+$('lbtn').onclick = login; $('lp').onkeydown = e => { if (e.key === 'Enter') login(); };
+async function login() {
+  const r = await (await fetch('/api/login', { method: 'POST', headers: { 'X-PZ': '1' }, body: JSON.stringify({ username: $('lu').value, password: $('lp').value }) })).json();
+  if (!r.ok) { $('lmsg').textContent = r.message; $('lmsg').classList.remove('hide'); return; }
+  $('lmsg').classList.add('hide'); boot();
+}
+$('sbtn').onclick = async () => {
+  const r = await (await fetch('/api/setup', { method: 'POST', headers: { 'X-PZ': '1' }, body: JSON.stringify({ username: $('su').value, password: $('sp').value }) })).json();
+  $('smsg').textContent = r.message; $('smsg').className = 'msg' + (r.ok ? '' : ' bad'); if (r.ok) setTimeout(boot, 800);
+};
+$('logout').onclick = async () => { await fetch('/api/logout', { method: 'POST', headers: { 'X-PZ': '1' } }); location.reload(); };
+
+function enter(user, r) {
+  me = user; role = r; show('v-app'); fixHH(); window.addEventListener('resize', fixHH);
+  $('who').textContent = user + ' (' + r + ')';
+  document.querySelectorAll('.adm').forEach(e => e.classList.toggle('hide', r !== 'admin'));
+  setTab('over'); loadStatus(); clearInterval(showLogin.t); showLogin.t = setInterval(loadStatus, 5000);
+}
+document.querySelectorAll('#nav button').forEach(b => b.onclick = () => setTab(b.dataset.tab));
+function setTab(t) {
+  tab = t;
+  document.querySelectorAll('#nav button').forEach(x => x.classList.toggle('on', x.dataset.tab === t));
+  for (const x of ['over', 'logs', 'set', 'sandbox', 'users', 'audit', 'bans']) $('tab-' + x).classList.toggle('hide', x !== t);
+  if (t === 'sandbox') loadSandbox(); if (t === 'logs') loadLogs(); if (t === 'set') loadIni(); if (t === 'users') loadUsers(); if (t === 'audit') loadAudit(); if (t === 'bans') loadBans();
+}
+
+function setBtn(id, enabled, why) { const b = $(id); b.disabled = !enabled; b.title = enabled ? '' : why; }
+async function loadStatus() {
+  try {
+    const s = await api('/api/status'); status = s;
+    const label = s.state === 'online' ? 'Online' : s.state === 'starting' ? 'Starting' : 'Offline';
+    $('pill').className = 'pill ' + s.state; $('pill').textContent = label; $('stateText').textContent = label;
+    document.title = (s.alert ? '⚠ ' : '') + label + ' - ' + s.players.length + ' playing - ' + $('title').textContent;
+    showCrash(s.alert);
+    $('uptime').textContent = dur(s.uptimeSeconds); $('ver').textContent = s.version || '-'; $('mods').textContent = s.mods;
+    $('pcount').textContent = s.players.length; $('pmax').textContent = 'of ' + (s.maxPlayers || '-') + ' slots';
+    const pl = $('plist'); pl.replaceChildren(); s.players.forEach(p => {
+      const li = el('li'); li.appendChild(el('span', p.name, 'pname')); const right = el('span', null, 'pinfo');
+      if (p.ping != null) { right.appendChild(el('span', p.ping < 0 ? 'no reply' : p.ping + ' ms', 'ping ' + (p.ping < 0 ? 'bad' : p.ping < 80 ? 'ok' : p.ping < 150 ? 'warn' : 'bad'))); }
+      right.appendChild(el('span', 'since ' + p.since, 'muted')); li.appendChild(right); pl.appendChild(li);
+    });
+    const ad = $('addr'); ad.replaceChildren(); s.addresses.forEach(a => { const r = el('div', null, 'row'); r.appendChild(el('span', a.label, 'muted')); r.appendChild(el('span', a.ip)); ad.appendChild(r); });
+    const ts = s.addresses.find(a => a.label === 'Tailscale'); $('dashurl').textContent = ts ? 'http://' + ts.ip + ':' + location.port + '/' : '-';
+    const ev = $('events'); ev.replaceChildren();
+    if (!s.events.length) ev.appendChild(el('div', 'Nothing yet.', 'muted'));
+    s.events.forEach(e => { const r = el('div', null, 'ev'); r.appendChild(el('span', null, 'dot ' + e.kind)); r.appendChild(el('span', e.time, 't')); r.appendChild(el('span', e.text, 'x')); ev.appendChild(r); });
+    const prob = $('problem'); const refused = s.events.find(e => e.kind === 'refused');
+    if (refused && s.state !== 'offline') { prob.textContent = 'Latest refused join: ' + refused.text + ' (' + refused.time + ')'; prob.classList.remove('hide'); } else prob.classList.add('hide');
+    if (role === 'admin') {
+      $('mem').textContent = s.memoryMB != null ? s.memoryMB + ' MB' : '-'; $('save').textContent = s.lastSave || '-';
+      $('backups').textContent = s.backups.length ? s.backups.join(', ') : 'none yet';
+      const run = s.running, busy = s.updating;
+      setBtn('b-start', !run, 'The server is already running');
+      setBtn('b-save', run && s.rconSet, run ? 'Turn on RCON first (see below)' : 'The server is not running');
+      setBtn('b-stop', run && s.rconSet, run ? 'Turn on RCON first (see below)' : 'The server is not running');
+      setBtn('b-update', !run && !busy, run ? 'Stop the server first' : 'An update is already running');
+      setBtn('b-backup', !run, 'Stop the server first');
+      setBtn('b-rcon', !run && !s.rconSet, s.rconSet ? 'RCON is already enabled' : 'Stop the server first');
+      let why = '';
+      if (busy) why = 'Updating mods... please wait.';
+      else if (s.updateResult && !run) why = 'Last mod update: ' + s.updateResult;
+      if (!s.rconSet) why += (why ? ' ' : '') + 'Save and Stop need RCON: stop the server, press Enable RCON, then start it again.';
+      $('why').textContent = why;
+      fillSchedule(s); fillAuto(s); fillNotify(s);
+    }
+  } catch (e) { if (String(e).indexOf('log in') < 0) { $('pill').className = 'pill offline'; $('pill').textContent = 'No connection'; } }
+}
+document.querySelectorAll('[data-act]').forEach(b => b.onclick = async () => {
+  const a = b.dataset.act;
+  if (a === 'stop' && !confirm('Save the world and stop the server?')) return;
+  if (a === 'updatemods' && !confirm('Update all mods from Steam now? Takes a few minutes.')) return;
+  b.disabled = true;
+  try { const r = await api('/api/action?name=' + a, {}); say(r.message, !r.ok); } catch (e) { say(String(e), true); }
+  loadStatus();
+});
+
+// ---- crash alert ----
+function showCrash(a) {
+  const b = $('crash'); b.replaceChildren();
+  if (!a) { b.classList.add('hide'); return; }
+  b.appendChild(el('div', 'The server stopped at ' + a.time + ' and the dashboard did not stop it.', 'ct'));
+  b.appendChild(el('div', 'That means a crash, or someone typed quit in the server window. Use Start server below when you are ready.', 'small'));
+  if (a.autoStartAt) b.appendChild(el('div', 'Auto-start: the server will be started again at ' + a.autoStartAt + ' unless an admin cancels.', 'ct'));
+  if (a.note) b.appendChild(el('div', a.note, 'small'));
+  if (a.lines && a.lines.length) b.appendChild(el('pre', a.lines.join('\n')));
+  if (role === 'admin' && a.autoStartAt) { const c = el('button', 'Cancel auto-start', 'btn'); c.type = 'button'; c.style.margin = '8px 8px 0 0'; c.onclick = async () => { try { const r = await api('/api/autostart/cancel', {}); say(r.message, !r.ok); loadStatus(); } catch (e) { say(String(e), true); } }; b.appendChild(c); }
+  if (role === 'admin') { const d = el('button', 'Dismiss', 'btn'); d.type = 'button'; d.style.marginTop = '8px'; d.onclick = async () => { try { await api('/api/alert/dismiss', {}); loadStatus(); } catch (e) { say(String(e), true); } }; b.appendChild(d); }
+  b.classList.remove('hide');
+}
+
+// ---- scheduled restart ----
+let schedDirty = false, schedOn = false;
+function drawSched() { const b = $('sc-en'); b.className = 'sw' + (schedOn ? ' on' : ''); b.setAttribute('aria-checked', schedOn); $('sc-enl').textContent = schedOn ? 'On' : 'Off'; }
+function fillSchedule(s) {
+  const c = s.schedule; if (!c) return;
+  if (!schedDirty) { schedOn = c.enabled; $('sc-time').value = c.time; $('sc-warn').value = c.warnMinutes.join(', '); $('sc-backup').checked = c.backup; $('sc-upd').checked = c.updatemods; drawSched(); }
+  const phases = { stopping: 'stopping the server', backup: 'backing up the world', update: 'updating mods', start: 'starting the server' };
+  let t;
+  if (c.phase !== 'idle') t = 'Restart in progress: ' + (phases[c.phase] || c.phase) + '.';
+  else if (c.enabled) t = 'Next restart: ' + c.next + (c.lastRun ? '. Last run: ' + c.lastRun : '') + '.';
+  else t = 'Off. The server never restarts on its own.';
+  if (schedDirty) t += ' (You have unsaved changes.)';
+  if (c.dryRun) t += ' TEST MODE: nothing is really sent or started.';
+  $('sc-status').textContent = t;
+}
+function fillNotify(s) {
+  const n = s.notify; if (!n) return;
+  $('nt-status').textContent = !n.configured ? 'Not set up yet. Open notify.json in the dashboard folder and paste the bot key into "key".' : !n.enabled ? 'Turned off in notify.json.' : 'Ready. Sending to ' + (n.host || 'the bot') + '.';
+  $('nt-test').disabled = !n.configured || !n.enabled;
+}
+$('nt-test').onclick = async () => {
+  const b = $('nt-test'); b.disabled = true;
+  try { const r = await api('/api/notify/test', {}); say(r.message, !r.ok); } catch (e) { say(String(e), true); }
+  b.disabled = false;
+};
+let autoOn = false;
+function fillAuto(s) {
+  const a = s.autostart; if (!a) return;
+  autoOn = a.enabled; const b = $('au-en'); b.className = 'sw' + (autoOn ? ' on' : ''); b.setAttribute('aria-checked', autoOn); $('au-enl').textContent = autoOn ? 'On' : 'Off';
+  $('au-status').textContent = autoOn ? (a.pending ? 'A start is waiting to run. See the red banner above to cancel it.' : 'On. Waiting for an unexpected stop; nothing to do right now.') : 'Off. After a crash the server stays stopped until you press Start server.';
+}
+$('au-en').onclick = async () => {
+  const want = !autoOn;
+  if (want && !confirm('Turn auto-start ON? If the server stops and the dashboard did not stop it, it will be started again after 2 minutes.')) return;
+  try { const r = await api('/api/autostart', { enabled: want }); say(r.message, !r.ok); loadStatus(); } catch (e) { say(String(e), true); }
+};
+$('sc-en').onclick = () => { schedOn = !schedOn; schedDirty = true; drawSched(); };
+['sc-time', 'sc-warn', 'sc-backup', 'sc-upd'].forEach(id => $(id).addEventListener('input', () => { schedDirty = true; }));
+$('sc-save').onclick = async () => {
+  const warn = $('sc-warn').value.split(/[,\s;]+/).filter(Boolean).map(Number);
+  if (warn.some(n => !Number.isInteger(n) || n < 1 || n > 60)) return say('Warn minutes must be whole numbers from 1 to 60, like 5, 1.', true);
+  if (!$('sc-time').value) return say('Pick a restart time.', true);
+  if (schedOn && !confirm('Turn the scheduled restart ON for ' + $('sc-time').value + '? The server will save, stop, ' + ($('sc-backup').checked ? 'back up, ' : '') + 'and start again by itself at that time.')) return;
+  try { const r = await api('/api/schedule', { enabled: schedOn, time: $('sc-time').value, backup: $('sc-backup').checked, updatemods: $('sc-upd').checked, warnMinutes: warn }); say(r.message, !r.ok); if (r.ok) { schedDirty = false; loadStatus(); } } catch (e) { say(String(e), true); }
+};
+
+// ---- sandbox & mod settings ----
+const SB_RULES = [   // groups for the top-level options; first match wins, anything else is "World"
+  ['Time & weather', /^(DayLength|Start(Year|Month|Day|Time)|DayNightCycle|ClimateCycle|FogCycle|Temperature|Rain|Night|MaxFogIntensity|MaxRainFxIntensity|EnableSnow|Erosion|TimeSinceApo|WaterShut|ElecShut|AlarmDecay|Helicopter|MetaEvent|SleepingEvent)/],
+  ['Loot', /(Loot|RollsMultiplier|RemovalList|ItemRemoval|StoryChance|SurvivorHouseChance|AnnotatedMapChance)/],
+  ['Vehicles', /^(EnableVehicles|Car|Vehicle|InitialGas|FuelStation|LockedCar|DamageToPlayerFromHitByACar|TrafficJam|PlayerDamageFromCrash|SirenShutoff|ChanceHasGas|RecentlySurvivor)/],
+  ['Animals & farming', /^(Animal|Farming|Compost|Plant|Nature|FishAbundance|KillInsideCrops|PlaceDirt|Clay|MaximumRatIndex|DaysUntilMaximumRat|MaggotSpawn)/],
+  ['Character & combat', /^(StarterKit|Nutrition|StatsDecrease|CharacterFreePoints|ConstructionBonus|BoneFracture|InjurySeverity|EndRegen|NegativeTraits|MinutesPerPage|Level|LiteratureCooldown|MetaKnowledge|SeeNotLearnt|MuscleStrain|Discomfort|WoundInfection|EasyClimbing|AllClothesUnlocked|NoBlackClothes|ClothingDegradation|MultiHit|RearVulnerability|AttackBlock|Firearm|EnablePoisoning)/],
+  ['Zombies', /^(Zombie|Distribution|SirenEffectsZombies)/]
+];
+const SB_VANILLA = { ZombieLore: 'Zombie behaviour', ZombieConfig: 'Zombie population', MultiplierConfig: 'XP multipliers', Map: 'Map options', Basement: 'Basements' };
+const SB_ORDER = ['Time & weather', 'Zombies', 'Zombie behaviour', 'Zombie population', 'Loot', 'Character & combat', 'XP multipliers', 'Animals & farming', 'Vehicles', 'World', 'Map options', 'Basements'];
+let sbItems = [], sbEdits = {}, sbGroup = null;
+function sbGroupOf(i) {
+  if (i.section) return SB_VANILLA[i.section] || 'Mod: ' + i.section;
+  const r = SB_RULES.find(x => x[1].test(i.name)); return r ? r[0] : 'World';
+}
+function sbSort(a, b) { const x = SB_ORDER.indexOf(a), y = SB_ORDER.indexOf(b); if (x >= 0 || y >= 0) return (x < 0 ? 99 : x) - (y < 0 ? 99 : y); return a.localeCompare(b); }
+const sbNum = i => i.type === 'int' || i.type === 'float';
+const sbVal = i => i.key in sbEdits ? sbEdits[i.key] : i.value;
+const sbEq = (i, a, b) => sbNum(i) ? a !== '' && Number(a) === Number(b) : String(a) === String(b);
+async function loadSandbox() {
+  try {
+    const r = await api('/api/sandbox'); if (!r.ok) { say(r.message, true); return; }
+    sbItems = r.items; $('sbwarn').classList.toggle('hide', !r.running);
+    for (const k of Object.keys(sbEdits)) { const it = sbItems.find(x => x.key === k); if (!it || sbEq(it, sbEdits[k], it.value)) delete sbEdits[k]; }
+    renderSandbox();
+  } catch (e) { say(String(e), true); }
+}
+function sbRow(i) {
+  const tr = el('tr', null, i.key in sbEdits ? 'changed' : ''); tr.appendChild(el('td', i.name, 'k')); const td = el('td', null, 'v');
+  let reset = null, set;
+  const change = v => {
+    if (sbEq(i, v, i.value)) delete sbEdits[i.key]; else sbEdits[i.key] = v;
+    tr.classList.toggle('changed', i.key in sbEdits); if (reset) reset.classList.toggle('hide', sbEq(i, v, i.def)); sbCount();
+  };
+  if (i.choices.length) {
+    const s = el('select'); s.setAttribute('aria-label', i.name);
+    i.choices.forEach(c => { const o = el('option', c.v + ' - ' + c.label); o.value = c.v; s.appendChild(o); });
+    s.value = sbVal(i); s.onchange = () => change(s.value); set = v => { s.value = v; change(s.value); }; td.appendChild(s);
+  } else if (i.type === 'bool') {
+    const w = el('div', null, 'sw-wrap'), b = el('button', null, 'sw'), lab = el('span', null, 'muted'); b.type = 'button'; b.setAttribute('role', 'switch'); b.setAttribute('aria-label', i.name);
+    const draw = v => { b.className = 'sw' + (v === 'true' ? ' on' : ''); b.setAttribute('aria-checked', v === 'true'); lab.textContent = v === 'true' ? 'On' : 'Off'; };
+    set = v => { draw(v); change(v); }; b.onclick = () => set(sbVal(i) === 'true' ? 'false' : 'true'); draw(sbVal(i)); w.append(b, lab); td.appendChild(w);
+  } else {
+    const inp = el('input'); inp.type = sbNum(i) ? 'number' : 'text'; inp.setAttribute('aria-label', i.name);
+    if (sbNum(i)) { if (i.min != null) inp.min = i.min; if (i.max != null) inp.max = i.max; inp.step = i.type === 'int' ? '1' : 'any'; }
+    inp.value = sbVal(i); inp.oninput = () => change(inp.value); set = v => { inp.value = v; change(v); }; td.appendChild(inp);
+  }
+  if (i.def != null) {
+    const c = i.choices.find(x => x.v === i.def); const h = el('div', null, 'def'); h.appendChild(el('span', 'Default: ' + (c ? c.label : i.def), 'muted small'));
+    reset = el('button', 'Reset', 'lnk'); reset.type = 'button'; reset.onclick = () => set(i.def); reset.classList.toggle('hide', sbEq(i, sbVal(i), i.def)); h.appendChild(reset); td.appendChild(h);
+  }
+  const range = sbNum(i) && !i.choices.length && (i.min != null || i.max != null) ? ' (' + (i.min != null ? 'min ' + i.min : '') + (i.min != null && i.max != null ? ', ' : '') + (i.max != null ? 'max ' + i.max : '') + ')' : '';
+  tr.appendChild(td); tr.appendChild(el('td', (i.desc || '') + range, 'd')); return tr;
+}
+function renderSandbox() {
+  const root = $('sbtbl'); root.replaceChildren(); const q = $('sbq').value.trim().toLowerCase();
+  const groups = new Map();
+  sbItems.forEach(i => { if (q && !i.key.toLowerCase().includes(q) && !(i.desc || '').toLowerCase().includes(q)) return; const g = sbGroupOf(i); if (!groups.has(g)) groups.set(g, []); groups.get(g).push(i); });
+  const names = [...groups.keys()].sort(sbSort);
+  if (!names.length) { root.appendChild(el('div', 'No settings match.', 'card muted')); sbCount(); return; }
+  if (!names.includes(sbGroup)) sbGroup = names[0];
+  const strip = el('div', null, 'stabs'), panel = el('div', null, 'card stabpanel');
+  names.forEach(n => {
+    const t = el('button', null, 'stab' + (n === sbGroup ? ' on' : '')); t.type = 'button'; t.dataset.g = n;
+    t.append(el('span', n), el('span', String(groups.get(n).length), 'stab-n'), el('span', null, 'acc-b'));
+    t.onclick = () => { const top = strip.scrollTop; sbGroup = n; renderSandbox(); const s = root.querySelector('.stabs'); if (s) s.scrollTop = top; };
+    strip.appendChild(t);
+  });
+  const tb = el('table'); groups.get(sbGroup).forEach(i => tb.appendChild(sbRow(i))); panel.appendChild(tb);
+  root.append(strip, panel); sbCount();
+}
+function sbCount() {
+  const keys = Object.keys(sbEdits);
+  $('sbcount').textContent = keys.length ? keys.length + ' unsaved change' + (keys.length > 1 ? 's' : '') : '';
+  $('sbdiscard').classList.toggle('hide', !keys.length);
+  const per = {}; keys.forEach(k => { const it = sbItems.find(x => x.key === k); if (it) { const g = sbGroupOf(it); per[g] = (per[g] || 0) + 1; } });
+  document.querySelectorAll('#sbtbl .stab').forEach(t => { t.querySelector('.acc-b').textContent = per[t.dataset.g] || ''; });
+}
+$('sbq').oninput = renderSandbox;
+$('sbdiscard').onclick = () => { sbEdits = {}; renderSandbox(); };
+$('sbsave').onclick = async () => {
+  const c = { ...sbEdits }; const keys = Object.keys(c); if (!keys.length) return say('No changes to save.');
+  const empty = keys.find(k => c[k] === ''); if (empty) return say(empty + ' is empty. Enter a value or press Discard.', true);
+  try { const r = await api('/api/sandbox', { changes: c }); say(r.message, !r.ok); if (r.ok) { sbEdits = {}; loadSandbox(); } } catch (e) { say(String(e), true); }
+};
+
+// ---- ban list ----
+async function loadBans() {
+  const box = $('banlist'), warn = $('banswarn');
+  try {
+    const r = await api('/api/bans'); box.replaceChildren();
+    if (!r.ok) { warn.textContent = r.message; warn.classList.remove('hide'); $('bansmeta').textContent = ''; return; }
+    const can = r.running && r.rconSet;
+    warn.textContent = !r.running ? 'The server is stopped. You can see the bans, but unbanning needs the server running.' : 'RCON is not enabled, so unbanning is not possible from here.';
+    warn.classList.toggle('hide', can);
+    $('bansmeta').textContent = r.entries.length ? r.entries.length + ' banned player' + (r.entries.length > 1 ? 's' : '') : '';
+    if (!r.entries.length) { box.appendChild(el('div', 'Nobody is banned.', 'card muted')); return; }
+    r.entries.forEach(e => {
+      const card = el('div', null, 'card ban'); const left = el('div', null, 'ban-main');
+      left.appendChild(el('div', e.name || '(name not recorded)', 'ban-name'));
+      if (e.steamid) left.appendChild(el('div', 'Steam ID ' + e.steamid, 'muted small ban-id'));
+      const chips = el('div', null, 'ban-chips');
+      if (e.kinds.includes('account')) chips.appendChild(el('span', 'Account banned', 'chip'));
+      if (e.kinds.includes('steamid')) chips.appendChild(el('span', 'Steam ID banned', 'chip'));
+      if (e.kinds.includes('ip')) chips.appendChild(el('span', 'IP banned' + (e.ips.length ? ': ' + e.ips.join(', ') : ''), 'chip'));
+      left.appendChild(chips);
+      if (e.reason) left.appendChild(el('div', 'Reason: ' + e.reason, 'small'));
+      const who = [e.by ? 'by ' + e.by : '', e.when ? 'on ' + e.when : '', e.last ? 'last seen ' + e.last : ''].filter(Boolean).join(' - ');
+      if (who) left.appendChild(el('div', who, 'muted small'));
+      const b = el('button', 'Unban', 'btn primary'); b.type = 'button'; b.disabled = !can; b.title = can ? '' : 'The server must be running';
+      b.onclick = async () => {
+        if (!confirm('Unban ' + (e.name || e.steamid) + '? They will be able to join the server again.')) return;
+        b.disabled = true;
+        try { const x = await api('/api/unban', { id: e.id }); say(x.message, !x.ok); } catch (err) { say(String(err), true); }
+        setTimeout(loadBans, 800);
+      };
+      card.appendChild(left); card.appendChild(b); box.appendChild(card);
+    });
+  } catch (e) { warn.textContent = String(e); warn.classList.remove('hide'); }
+}
+$('bansrefresh').onclick = loadBans;
+
+// ---- audit log ----
+async function loadAudit() {
+  try {
+    const r = await api('/api/audit?lines=' + $('auditlines').value + '&q=' + encodeURIComponent($('auditq').value));
+    const out = $('auditbox'); const atBottom = out.scrollTop + out.clientHeight >= out.scrollHeight - 30;
+    out.replaceChildren();
+    if (!r.lines || !r.lines.length) out.appendChild(el('div', '(no entries)', 'muted'));
+    else r.lines.forEach(l => out.appendChild(el('div', l, /FAILED|BLOCKED|ALERT|gave up|failed/.test(l) ? 'l-err' : /SCHEDULE|ACTION/.test(l) ? 'l-info' : /USER|SETUP|INI/.test(l) ? 'l-warn' : '')));
+    $('auditmeta').textContent = r.lines ? r.lines.length + ' entries shown, ' + Math.round((r.size || 0) / 1024) + ' KB total. Red = failures and alerts, blue = actions and schedule, orange = account and settings changes.' : '';
+    if (atBottom || !loadAudit.shown) out.scrollTop = out.scrollHeight; loadAudit.shown = true;
+  } catch (e) { $('auditbox').textContent = String(e); }
+}
+$('auditrefresh').onclick = loadAudit; $('auditlines').onchange = loadAudit; $('auditq').onkeydown = e => { if (e.key === 'Enter') loadAudit(); };
+setInterval(() => { if (tab === 'audit' && $('auditauto').checked) loadAudit(); }, 4000);
+
+async function loadLogs() {
+  try {
+    const r = await api('/api/logs?file=' + $('logfile').value + '&lines=' + $('loglines').value + '&q=' + encodeURIComponent($('logq').value));
+    const out = $('logbox'); const atBottom = out.scrollTop + out.clientHeight >= out.scrollHeight - 30;
+    out.replaceChildren();
+    if (!r.lines || !r.lines.length) out.appendChild(el('div', '(no lines)', 'muted'));
+    else r.lines.forEach(l => out.appendChild(el('div', l, /ERROR|SEVERE|Exception|access denied/.test(l) ? 'l-err' : /WARN/.test(l) ? 'l-warn' : '')));
+    $('logmeta').textContent = r.file ? r.file + ' - ' + Math.round(r.size / 1024) + ' KB - updated ' + r.modified : '';
+    if (atBottom || !loadLogs.shown) out.scrollTop = out.scrollHeight; loadLogs.shown = true;
+  } catch (e) { $('logbox').textContent = String(e); }
+}
+$('logrefresh').onclick = loadLogs; $('logfile').onchange = () => { loadLogs.shown = false; loadLogs(); }; $('loglines').onchange = loadLogs;
+$('logq').onkeydown = e => { if (e.key === 'Enter') loadLogs(); };
+setInterval(() => { if (tab === 'logs' && $('logauto').checked) loadLogs(); }, 4000);
+
+const COMMON = ['PublicName', 'PublicDescription', 'MaxPlayers', 'PauseEmpty', 'Open', 'PVP', 'SafetySystem', 'SaveWorldEveryMinutes', 'AllowNonAsciiUsername', 'DoLuaChecksum', 'SleepAllowed', 'SleepNeeded', 'Map', 'Mods', 'WorkshopItems'];
+let iniItems = [], iniRunning = false;
+async function loadIni() {
+  try { const r = await api('/api/ini'); iniItems = r.items; iniRunning = r.running; $('setwarn').classList.toggle('hide', !iniRunning); renderIni(); fetchModNames(); } catch (e) { say(String(e), true); }
+}
+const LISTS = ['Mods', 'WorkshopItems', 'Map'];
+let modNames = null;   // { mods: {modId: name}, items: {workshopId: [names]} } read from mod.info files on the PC
+async function fetchModNames() {
+  if (modNames) return;
+  try {
+    modNames = await api('/api/modnames');
+    document.querySelectorAll('#settbl input[data-key]').forEach(h => { if (LISTS.includes(h.dataset.key) && h._refresh) h._refresh(); });
+  } catch (e) { modNames = null; }
+}
+function listCell(i, tr) {
+  const wrap = el('div', null, 'lst');
+  const hid = el('input'); hid.type = 'hidden'; hid.dataset.key = i.key; hid.dataset.orig = i.value; hid.value = i.value;
+  const parse = s => s.split(';').map(x => x.trim()).filter(Boolean);
+  const nameOf = x => {
+    if (!modNames) return '';
+    if (i.key === 'Mods') return modNames.mods[x.replace(/^\\+/, '')] || '';
+    if (i.key === 'WorkshopItems') return [].concat(modNames.items[x] || []).join(', ');
+    return '';
+  };
+  let items = parse(i.value);
+  const head = el('div', null, 'lst-head'); const count = el('span', null, 'muted small');
+  const filter = el('input'); filter.type = 'text'; filter.placeholder = 'Filter this list...'; filter.setAttribute('aria-label', 'Filter ' + i.key);
+  head.appendChild(filter); head.appendChild(count);
+  const box = el('div', null, 'lst-box');
+  const add = el('div', null, 'lst-add'); const addIn = el('textarea'); addIn.rows = 2; addIn.placeholder = 'Add one or many. Separate with ; , or new lines' + (i.key === 'WorkshopItems' ? ' (Workshop links work too)' : '');
+  const addBtn = el('button', 'Add', 'btn'); addBtn.type = 'button'; add.appendChild(addIn); add.appendChild(addBtn);
+  function sync() { hid.value = items.join(';'); tr.classList.toggle('changed', hid.value !== hid.dataset.orig); render(); hid.dispatchEvent(new Event('input', { bubbles: true })); }
+  function render() {
+    const q = filter.value.toLowerCase(); box.replaceChildren();
+    const seen = {}, dups = new Set(); items.forEach(x => { const k = x.toLowerCase(); if (seen[k]) dups.add(k); seen[k] = 1; });
+    let shown = 0;
+    items.forEach((x, idx) => {
+      if (q && !x.toLowerCase().includes(q) && !nameOf(x).toLowerCase().includes(q)) return; shown++;
+      const r = el('div', null, 'lst-row' + (dups.has(x.toLowerCase()) ? ' dup' : ''));
+      r.appendChild(el('span', String(idx + 1), 'n'));
+      const v = el('span', x, 'v'); const nm = nameOf(x); if (nm && nm !== x) v.appendChild(el('div', nm, 'nm')); r.appendChild(v);
+      const mk = (t, title, fn, dis) => { const b = el('button', t, 'ib'); b.type = 'button'; b.title = title; b.setAttribute('aria-label', title + ' ' + x); b.disabled = !!dis; b.onclick = fn; r.appendChild(b); };
+      mk('↑', 'Move up', () => { [items[idx - 1], items[idx]] = [items[idx], items[idx - 1]]; sync(); }, idx === 0);
+      mk('↓', 'Move down', () => { [items[idx + 1], items[idx]] = [items[idx], items[idx + 1]]; sync(); }, idx === items.length - 1);
+      mk('✕', 'Remove', () => { items.splice(idx, 1); sync(); });
+      box.appendChild(r);
+    });
+    if (!shown) box.appendChild(el('div', items.length ? 'No match.' : 'Empty.', 'muted small'));
+    count.textContent = items.length + ' item' + (items.length === 1 ? '' : 's') + (dups.size ? ' - ' + dups.size + ' duplicate(s) in orange' : '') + (q ? ' - showing ' + shown : '');
+  }
+  addBtn.onclick = () => {
+    let toks = addIn.value.split(/[;,\r\n]+/).map(x => x.trim()).filter(Boolean), bad = [];
+    if (i.key === 'WorkshopItems') toks = toks.map(t => { const m = t.match(/(\d{6,})/); if (!m) bad.push(t); return m && m[1]; }).filter(Boolean);
+    const have = new Set(items.map(x => x.toLowerCase())); let added = 0;
+    toks.forEach(t => { if (!have.has(t.toLowerCase())) { items.push(t); have.add(t.toLowerCase()); added++; } });
+    addIn.value = ''; sync();
+    say(added + ' added' + (toks.length - added ? ', ' + (toks.length - added) + ' already in the list' : '') + (bad.length ? ', ignored (not an ID): ' + bad.join(', ') : '') + '. Press Save changes to keep it.', bad.length > 0);
+  };
+  filter.oninput = render;
+  hid._refresh = () => { items = parse(hid.value); render(); };
+  wrap.appendChild(hid); wrap.appendChild(head); wrap.appendChild(box); wrap.appendChild(add); render();
+  return wrap;
+}
+function toggleCell(i, tr) {
+  const wrap = el('div', null, 'sw-wrap'); const hid = el('input'); hid.type = 'hidden'; hid.dataset.key = i.key; hid.dataset.orig = i.value; hid.value = i.value;
+  const b = el('button', null, 'sw'); b.type = 'button'; b.setAttribute('role', 'switch'); b.setAttribute('aria-label', i.key); const lab = el('span', null, 'muted');
+  const draw = () => { const on = hid.value === 'true'; b.setAttribute('aria-checked', on); b.className = 'sw' + (on ? ' on' : ''); lab.textContent = on ? 'On' : 'Off'; };
+  const set = v => { hid.value = v; tr.classList.toggle('changed', hid.value !== hid.dataset.orig); draw(); hid.dispatchEvent(new Event('input', { bubbles: true })); };
+  b.onclick = () => set(hid.value === 'true' ? 'false' : 'true');
+  hid._refresh = draw; hid._set = set; draw(); wrap.appendChild(hid); wrap.appendChild(b); wrap.appendChild(lab); return wrap;
+}
+function inputCell(i, tr) {
+  const num = /^-?\d+(\.\d+)?$/.test(i.value) && /Min:\s*-?\d/i.test(i.desc || '');
+  const long = !num && i.value.length > 70; const inp = long ? el('textarea') : el('input'); if (long) inp.rows = 3; else inp.type = num ? 'number' : 'text';
+  if (num) { const mn = (i.desc.match(/Min:\s*(-?\d+(?:\.\d+)?)/i) || [])[1], mx = (i.desc.match(/Max:\s*(-?\d+(?:\.\d+)?)/i) || [])[1]; if (mn != null) inp.min = mn; if (mx != null) inp.max = mx; inp.step = i.value.includes('.') ? 'any' : '1'; inp.inputMode = 'decimal'; }
+  inp.value = i.value; inp.dataset.key = i.key; inp.dataset.orig = i.value; inp.setAttribute('aria-label', i.key);
+  inp.oninput = () => tr.classList.toggle('changed', inp.value !== inp.dataset.orig);
+  inp._set = v => { inp.value = v; inp.dispatchEvent(new Event('input', { bubbles: true })); };
+  return inp;
+}
+function iniRow(i) {
+  const tr = el('tr'); tr.appendChild(el('td', i.key, 'k')); const td = el('td', null, 'v'); let ctl = null;
+  if (i.secret) td.appendChild(el('span', i.hasValue ? '(set, hidden)' : '(empty, hidden)', 'muted'));
+  else if (LISTS.includes(i.key)) td.appendChild(listCell(i, tr));
+  else {
+    const isBool = i.value === 'true' || i.value === 'false';
+    const cell = isBool ? toggleCell(i, tr) : inputCell(i, tr); td.appendChild(cell); ctl = isBool ? cell.firstChild : cell;
+    const dm = (i.desc || '').match(/Default:\s*(true|false|-?\d+(?:\.\d+)?)(?=[\s.,;]|$)/i);
+    if (dm) {
+      const def = dm[1].toLowerCase(); const h = el('div', null, 'def'); h.appendChild(el('span', 'Default: ' + def, 'muted small'));
+      const rb = el('button', 'Reset', 'lnk'); rb.type = 'button'; rb.onclick = () => ctl._set(def); h.appendChild(rb);
+      const upd = () => rb.classList.toggle('hide', ctl.value.toLowerCase() === def); td.addEventListener('input', upd); rb._upd = upd; upd(); ctl._upd = upd;
+      td.appendChild(h);
+    }
+  }
+  if (!i.secret && LISTS.includes(i.key)) { td.colSpan = 2; if (i.desc) td.insertBefore(el('div', i.desc, 'muted small lst-desc'), td.firstChild); tr.appendChild(td); return tr; }
+  tr.appendChild(td); tr.appendChild(el('td', i.desc, 'd')); return tr;
+}
+// Accordion groups. First match wins; anything unmatched lands in "Other". The first entry is the COMMON list.
+const GROUPS = [
+  ['Common settings', null],
+  ['Logging', /^(PVPLog|ClientActionLogs|PerkLogs|MultiplayerStatistics|ClientCommandFilter)/],
+  ['PVP, safety & war', /^(PVP|Safety|ShowSafety|War|AllowDestruction|Sledgehammer|NoFire|AnnounceDeath|PlayerBumpPlayer|UsePhysicsHit|KnockedDown|SneakMode)/],
+  ['Safehouses & factions', /^(Safehouse|SafeHouse|PlayerSafehouse|AdminSafehouse|MaxSafezone|DisableSafehouse|Faction)/],
+  ['Anti-cheat', /^AntiCheat/],
+  ['Chat, voice & radio', /^(GlobalChat|ChatStreams|ChatMessage|Voice|BadWord|GoodWord|DisableRadio|ServerWelcome|BanKickGlobalSound)/],
+  ['Network, Steam & Discord', /^(DefaultPort|UDPPort|RCON|UPnP|Steam|server_browser|MaxPacketsPerSecond|PingLimit|SpeedLimit|LoginQueue|Discord|Webhook)/],
+  ['Players & access', /^(Password|MaxAccountsPerUser|Open$|Public|MaxPlayers|DenyLogin|DropOffWhiteList|AllowNonAscii|HideAdmins|DisplayUserName|ShowFirstAndLastName|Username|HideDisguised|MouseOver|HidePlayersBehindYou|ShowCoordinates|DisableScoreboard|ServerPlayerID|AllowCoop|PlayerRespawn|MapRemotePlayerVisibility)/],
+  ['Saves & backups', /^(SaveWorld|Backups|ResetID)/],
+  ['Mods & world', /^(Mods|WorkshopItems|Map$|Seed|SpawnPoint|SpawnItems|DoLuaChecksum|PauseEmpty|FastForward|Sleep|ItemNumbers|BloodSplat|RemovePlayerCorpses|TrashDelete|CarEngine|Disable(Vehicle|Trailer|Burnt)Towing|UltraSpeed|SwitchZombies|AnnounceAnimal)/],
+  ['Other', /./]
+];
+let curGroup = 'Common settings';
+let held = {};   // unsaved edits, including rows hidden by the search filter
+function collect() { const c = {}; document.querySelectorAll('#settbl [data-key]').forEach(i => { if (i.value !== i.dataset.orig) c[i.dataset.key] = i.value; }); return c; }
+function pendingAll() {
+  const vis = new Set([...document.querySelectorAll('#settbl [data-key]')].map(e => e.dataset.key)); const r = {};
+  Object.keys(held).forEach(k => { if (!vis.has(k)) r[k] = held[k]; });
+  return Object.assign(r, collect());
+}
+function resetPending() { held = {}; $('settbl').replaceChildren(); }
+function renderIni() {
+  held = pendingAll(); const q = $('setq').value.toLowerCase(); const root = $('settbl'); root.replaceChildren();
+  const match = i => !q || i.key.toLowerCase().includes(q) || (i.desc || '').toLowerCase().includes(q);
+  const buckets = GROUPS.map(g => ({ name: g[0], items: [] }));
+  COMMON.forEach(k => { const i = iniItems.find(x => x.key === k); if (i && match(i)) buckets[0].items.push(i); });
+  iniItems.forEach(i => { if (COMMON.includes(i.key) || !match(i)) return; for (let n = 1; n < GROUPS.length; n++) if (GROUPS[n][1].test(i.key)) { buckets[n].items.push(i); break; } });
+  const shown = buckets.filter(b => b.items.length);
+  if (!shown.length) root.appendChild(el('div', 'No settings match.', 'card muted'));
+  else {
+    if (!shown.some(b => b.name === curGroup)) curGroup = shown[0].name;
+    const strip = el('div', null, 'stabs'); strip.setAttribute('role', 'tablist'); const panels = [];
+    shown.forEach(b => {
+      const t = el('button', null, 'stab' + (b.name === curGroup ? ' on' : '')); t.type = 'button'; t.setAttribute('role', 'tab');
+      t.appendChild(el('span', b.name)); t.appendChild(el('span', String(b.items.length), 'stab-n')); t.appendChild(el('span', null, 'acc-b'));
+      const p = el('div', null, 'card stabpanel' + (b.name === curGroup ? '' : ' hide'));
+      const tb = el('table'); b.items.forEach(i => tb.appendChild(iniRow(i))); p.appendChild(tb);
+      t.onclick = () => {
+        curGroup = b.name;
+        root.querySelectorAll('.stab').forEach(x => x.classList.toggle('on', x === t));
+        root.querySelectorAll('.stabpanel').forEach(x => x.classList.toggle('hide', x !== p));
+        t.scrollIntoView({ block: 'nearest', inline: 'center' });
+      };
+      strip.appendChild(t); panels.push(p);
+    });
+    root.appendChild(strip); panels.forEach(p => root.appendChild(p));
+  }
+  document.querySelectorAll('#settbl [data-key]').forEach(i => {
+    const k = i.dataset.key; if (held[k] === undefined) return;
+    i.value = held[k]; if (i._refresh) i._refresh(); if (i._upd) i._upd();
+    i.closest('tr').classList.toggle('changed', i.value !== i.dataset.orig);
+  });
+  updateCount();
+}
+function updateCount() {
+  const n = Object.keys(pendingAll()).length;
+  $('setcount').textContent = n ? n + ' unsaved change' + (n > 1 ? 's' : '') : '';
+  $('setdiscard').classList.toggle('hide', !n);
+  const tabs = [...document.querySelectorAll('#settbl .stab')], panels = [...document.querySelectorAll('#settbl .stabpanel')];
+  panels.forEach((p, k) => { const c = p.querySelectorAll('tr.changed').length; const b = tabs[k] && tabs[k].querySelector('.acc-b'); if (b) b.textContent = c ? String(c) : ''; });
+}
+$('settbl').addEventListener('input', updateCount);
+$('setdiscard').onclick = () => { $('setq').value = ''; resetPending(); loadIni(); };
+$('setq').oninput = renderIni;
+$('setsave').onclick = async () => {
+  const c = pendingAll(); if (!Object.keys(c).length) return say('No changes to save.');
+  try { const r = await api('/api/ini', { changes: c }); say(r.message, !r.ok); if (r.ok) { resetPending(); loadIni(); } } catch (e) { say(String(e), true); }
+};
+
+async function loadUsers() {
+  try {
+    const r = await api('/api/users'); const box = $('ulist'); box.replaceChildren();
+    r.users.forEach(u => {
+      const row = el('div', null, 'row'); const left = el('span'); left.appendChild(el('strong', u.username)); left.appendChild(el('span', '  ' + u.role + (u.username === r.me ? ' (you)' : ''), 'muted')); row.appendChild(left);
+      const right = el('span'); const pw = el('button', 'Change password', 'btn small'); pw.style.minHeight = '36px'; pw.style.padding = '4px 10px';
+      pw.onclick = async () => { const p = prompt('New password for ' + u.username + ' (10+ characters):'); if (!p) return; const x = await api('/api/users', { action: 'password', username: u.username, password: p }); say(x.message, !x.ok); };
+      if (u.username === r.me || u.role !== 'admin') right.appendChild(pw);
+      if (u.username !== r.me) { const d = el('button', 'Delete', 'btn small danger'); d.style.minHeight = '36px'; d.style.padding = '4px 10px'; d.style.marginLeft = '6px';
+        d.onclick = async () => { if (!confirm('Delete account ' + u.username + '?')) return; const x = await api('/api/users', { action: 'delete', username: u.username }); say(x.message, !x.ok); loadUsers(); }; right.appendChild(d); }
+      row.appendChild(right); box.appendChild(row);
+    });
+  } catch (e) { say(String(e), true); }
+}
+$('nadd').onclick = async () => {
+  const x = await api('/api/users', { action: 'add', username: $('nu').value, password: $('np').value, role: $('nr').value });
+  say(x.message, !x.ok); if (x.ok) { $('nu').value = ''; $('np').value = ''; loadUsers(); }
+};
+
+boot();
+</script>
+</body>
+</html>

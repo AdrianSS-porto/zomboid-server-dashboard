@@ -1,0 +1,19 @@
+{
+    "enabled": false,
+    "url": "http://100.64.0.1:8787/api/zomboid/notify",
+    "key": "",
+    "events": {
+        "player_join": true,
+        "player_death": true,
+        "server_stopped": true,
+        "server_online": true,
+        "server_crash": true,
+        "server_start_slow": true,
+        "restart_warning": true,
+        "mod_update": true,
+        "autostart_attempt": true,
+        "autostart_gave_up": true,
+        "restart_skipped": true,
+        "restart_failed": true
+    }
+}

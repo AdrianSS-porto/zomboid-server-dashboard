@@ -1,0 +1,15 @@
+# Block EVERYTHING, then allow only the files that are meant to be shared.
+# A new file stays private unless it is added below.
+*
+!.gitignore
+!dashboard.ps1
+!page.html
+!start_dashboard.bat
+!start_dashboard_visible.bat
+!restart_dashboard.bat
+!config.example.json
+!notify.example.json
+!players.example.json
+!README.md
+!LICENSE
+!CHANGELOG.md
