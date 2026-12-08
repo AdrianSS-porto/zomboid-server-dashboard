@@ -571,7 +571,7 @@ $('sbq').oninput = renderSandbox;
 $('sbdiscard').onclick = () => { sbEdits = {}; renderSandbox(); };
 $('sbsave').onclick = async () => {
   const c = { ...sbEdits }; const keys = Object.keys(c); if (!keys.length) return say('No changes to save.');
-  const empty = keys.find(k => c[k] === ''); if (empty) return say(empty + ' is empty. Enter a value or press Discard.', true);
+  const empty = keys.find(k => { const it = sbItems.find(x => x.key === k); return it && sbNum(it) && c[k] === ''; }); if (empty) return say(empty + ' is empty. Enter a value or press Discard.', true);
   try { const r = await api('/api/sandbox', { changes: c }); say(r.message, !r.ok); if (r.ok) { sbEdits = {}; loadSandbox(); } } catch (e) { say(String(e), true); }
 };
 

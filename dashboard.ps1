@@ -38,7 +38,7 @@ $HostName = [string](Get-Cfg 'hostName' $env:COMPUTERNAME)
 $KeepBackupsSetting = [Math]::Max(1, [int](Get-Cfg 'keepBackups' 2))
 $UsersFile = Join-Path $Root 'users.json'
 # Test mode: PZ_DRYRUN=1 makes every server-affecting step (RCON, start, backup, mod update) log-only.
-$DryRun = [bool]$env:PZ_DRYRUN
+$DryRun = ([string]$env:PZ_DRYRUN -match '^(?i)(1|true|yes)$')
 
 New-Item -ItemType Directory -Force $Root, $Backups | Out-Null
 $Utf8NoBom = New-Object Text.UTF8Encoding($false)
@@ -74,7 +74,7 @@ function Test-PwRules([string]$pw) {
 function Test-Host($req) {
     # blocks DNS rebinding: Host must be localhost or an IP address, and Origin (if sent) must match it
     $h = [string]$req.headers['host']
-    if ($h -notmatch '^(localhost|\d{1,3}(\.\d{1,3}){3})(:\d+)?$') { return $false }
+    if ($h -notmatch '^(localhost|\[::1\]|\d{1,3}(\.\d{1,3}){3})(:\d+)?$') { return $false }
     $o = [string]$req.headers['origin']
     if ($o -and $o -ne ('http://' + $h)) { return $false }
     return $true
@@ -136,11 +136,14 @@ function Get-IniValue([string]$key) {
     return $null
 }
 function Set-IniValues([hashtable]$changes, [bool]$allowSecrets) {
-    $lines = [IO.File]::ReadAllLines($Ini); $done = 0
+    $lines = New-Object System.Collections.Generic.List[string]
+    foreach ($l in [IO.File]::ReadAllLines($Ini)) { [void]$lines.Add($l) }
+    $done = 0; $seen = @{}
     for ($i = 0; $i -lt $lines.Count; $i++) {
         if ($lines[$i] -match '^([A-Za-z0-9_]+)=(.*)$') {
             $k = $matches[1]
             if ($changes.ContainsKey($k)) {
+                $seen[$k] = $true
                 if (-not $allowSecrets -and $k -match '(?i)password|token|secret') { continue }
                 $v = [string]$changes[$k]
                 if ($v -match "[\r\n]") { throw "Value for $k contains a line break" }
@@ -149,9 +152,18 @@ function Set-IniValues([hashtable]$changes, [bool]$allowSecrets) {
             }
         }
     }
+    if ($allowSecrets) {
+        foreach ($k in $changes.Keys) {
+            if ($seen.ContainsKey($k)) { continue }
+            $v = [string]$changes[$k]
+            if ($v -match "[\r\n]") { throw "Value for $k contains a line break" }
+            if ($v.Length -gt 30000) { throw "Value for $k is too long" }
+            [void]$lines.Add($k + '=' + $v); $done++
+        }
+    }
     if ($done -gt 0) {
         Copy-Item $Ini ($Ini + '.bak-dashboard-' + (Get-Date -Format 'yyyyMMdd-HHmmss-fff'))
-        [IO.File]::WriteAllLines($Ini, $lines, $Utf8NoBom)
+        [IO.File]::WriteAllLines($Ini, $lines.ToArray(), $Utf8NoBom)
     }
     return $done
 }
@@ -200,10 +212,10 @@ $ReasonText = @{
 function Convert-LogTime([string]$stamp) {
     # log stamp looks like 23-11-26 19:39:37.216 (dd-MM-yy)
     try {
-        $d = [datetime]::ParseExact(($stamp -replace '\.\d+$', ''), 'dd-MM-yy HH:mm:ss', $null)
+        $d = [datetime]::ParseExact(($stamp -replace '\.\d+$', ''), 'dd-MM-yy HH:mm:ss', [Globalization.CultureInfo]::InvariantCulture)
         $label = $(if ($d.Date -eq (Get-Date).Date) { $d.ToString('HH:mm') } else { $d.ToString('dd/MM HH:mm') })
-        return @{ label = $label; key = $d.ToString('yyyyMMddHHmmss') }
-    } catch { return @{ label = ''; key = '0' } }
+        return @{ label = $label; key = $d.ToString('yyyyMMddHHmmss'); dt = $d }
+    } catch { return @{ label = ''; key = '0'; dt = $null } }
 }
 # Player ping: players.json maps a player name to a home-network/Tailscale IP, e.g. { "PlayerName": "100.64.0.1" }.
 # Returns $null (not mapped / still measuring), -1 (no reply) or milliseconds. Never blocks: pings run async.
@@ -238,10 +250,10 @@ function Get-PlayerPing([string]$name) {
 function Get-Status([bool]$full) {
     $p = Get-ServerProc
     $running = [bool]$p
-    $uptime = $null; $mem = $null
+    $uptime = $null; $mem = $null; $procStart = $null
     if ($p) {
         $pr = Get-Process -Id $p.ProcessId -ErrorAction SilentlyContinue
-        if ($pr) { $uptime = [int]((Get-Date) - $pr.StartTime).TotalSeconds; $mem = [int]($pr.WorkingSet64 / 1MB) }
+        if ($pr) { $procStart = $pr.StartTime; $uptime = [int]((Get-Date) - $procStart).TotalSeconds; $mem = [int]($pr.WorkingSet64 / 1MB) }
     }
     $ports = @()
     foreach ($pt in (Get-GamePorts)) { $e = Get-NetUDPEndpoint -LocalPort $pt -ErrorAction SilentlyContinue; $ports += @{ port = $pt; listening = [bool]$e } }
@@ -263,10 +275,12 @@ function Get-Status([bool]$full) {
     if ($ul) {
         foreach ($l in (Read-TailLines $ul.FullName 1000000)) {
             if ($l -match '^\[(.+?)\].*"(.+?)" fully connected') {
-                $t = Convert-LogTime $matches[1]; $online[$matches[2]] = $t.label
+                $t = Convert-LogTime $matches[1]
+                if (-not $procStart -or ($t.dt -and $t.dt -ge $procStart.AddSeconds(-5))) { $online[$matches[2]] = $t.label }
                 $events += @{ kind = 'join'; text = "$($matches[2]) joined"; time = $t.label; key = $t.key }
             } elseif ($l -match '^\[(.+?)\].*"(.+?)" disconnected player') {
-                $t = Convert-LogTime $matches[1]; $online.Remove($matches[2])
+                $t = Convert-LogTime $matches[1]
+                if (-not $procStart -or ($t.dt -and $t.dt -ge $procStart.AddSeconds(-5))) { $online.Remove($matches[2]) }
                 $events += @{ kind = 'leave'; text = "$($matches[2]) left"; time = $t.label; key = $t.key }
             } elseif ($l -match '^\[(.+?)\] access denied: user "(.*?)" reason "(.*?)"') {
                 $t = Convert-LogTime $matches[1]; $why = $matches[3]; if ($ReasonText.ContainsKey($why)) { $why = $ReasonText[$why] }
@@ -286,7 +300,7 @@ function Get-Status([bool]$full) {
     $events = @($events | Sort-Object { $_.key } -Descending | Select-Object -First 30)
 
     $addr = @()
-    Get-NetIPAddress -AddressFamily IPv4 -ErrorAction SilentlyContinue | Where-Object { $_.IPAddress -match '^(192\.168\.|100\.)' } | ForEach-Object {
+    Get-NetIPAddress -AddressFamily IPv4 -ErrorAction SilentlyContinue | Where-Object { (Test-AllowedIP $_.IPAddress) -and -not (Test-Loopback $_.IPAddress) } | ForEach-Object {
         $addr += @{ label = $(if ($_.IPAddress -match '^100\.') { 'Tailscale' } else { 'Home network' }); ip = $_.IPAddress }
     }
     $lastSave = $null
@@ -384,38 +398,39 @@ function Start-ModUpdate {
 }
 function Invoke-Action([string]$name) {
     $running = [bool](Get-ServerProc)
-    if ($script:Sched.phase -ne 'idle' -and $name -ne 'save') { return 'A scheduled restart is in progress. Wait for it to finish.' }
+    if ($script:Sched.phase -ne 'idle' -and $name -ne 'save') { return @{ ok = $false; message = 'A scheduled restart is in progress. Wait for it to finish.' } }
     switch ($name) {
         'start' {
-            if ($running) { return 'The server is already running.' }
+            if ($running) { return @{ ok = $false; message = 'The server is already running.' } }
             Start-ServerProc
-            return 'Starting the server. It takes about 3 minutes to finish loading.'
+            return @{ ok = $true; message = 'Starting the server. It takes about 3 minutes to finish loading.' }
         }
         'backup' {
-            if ($running) { return 'Stop the server first. Backing up a running world can copy half-written files.' }
+            if ($running) { return @{ ok = $false; message = 'Stop the server first. Backing up a running world can copy half-written files.' } }
             $b = Start-Backup
-            return "Backup started in $($b.dest). It finishes in a minute or two."
+            return @{ ok = $true; message = "Backup started in $($b.dest). It finishes in a minute or two." }
         }
-        'save' { if (-not $running) { return 'The server is not running.' }; [void](Send-Rcon 'save'); return 'Save command sent.' }
+        'save' { if (-not $running) { return @{ ok = $false; message = 'The server is not running.' } }; [void](Send-Rcon 'save'); return @{ ok = $true; message = 'Save command sent.' } }
         'stop' {
-            if (-not $running) { return 'The server is already stopped.' }
+            if (-not $running) { return @{ ok = $false; message = 'The server is already stopped.' } }
             [void](Send-Rcon 'save'); $script:ExpectStop = Get-Date; Start-Sleep 3; [void](Send-Rcon 'quit')
-            return 'Save and quit sent. The server window closes by itself when it is done.'
+            return @{ ok = $true; message = 'Save and quit sent. The server window closes by itself when it is done.' }
         }
         'updatemods' {
-            if ($running) { return 'Stop the server first. Mods cannot be updated while the server is running.' }
-            if (-not $UpdateScript) { return 'No mod update script is set. Add updateModsScript to config.json.' }
-            if ($script:UpdateProc -and -not $script:UpdateProc.HasExited) { return 'An update is already running.' }
+            if ($running) { return @{ ok = $false; message = 'Stop the server first. Mods cannot be updated while the server is running.' } }
+            if (-not $UpdateScript) { return @{ ok = $false; message = 'No mod update script is set. Add updateModsScript to config.json.' } }
+            if ($script:UpdateProc -and -not $script:UpdateProc.HasExited) { return @{ ok = $false; message = 'An update is already running.' } }
             Start-ModUpdate
-            return 'Updating all mods from Steam. This takes a few minutes. The status shows here when it is done.'
+            return @{ ok = $true; message = 'Updating all mods from Steam. This takes a few minutes. The status shows here when it is done.' }
         }
         'enablercon' {
-            if ($running) { return 'Stop the server first, then enable RCON, then start it again.' }
-            if ($DryRun) { return 'Dry run: nothing changed.' }
-            if (Get-IniValue 'RCONPassword') { return 'RCON is already enabled.' }
+            if ($running) { return @{ ok = $false; message = 'Stop the server first, then enable RCON, then start it again.' } }
+            if ($DryRun) { return @{ ok = $true; message = 'Dry run: nothing changed.' } }
+            if (Get-IniValue 'RCONPassword') { return @{ ok = $false; message = 'RCON is already enabled.' } }
             $b = New-Object byte[] 18; $Rng.GetBytes($b)
-            [void](Set-IniValues @{ RCONPassword = ([Convert]::ToBase64String($b) -replace '[^A-Za-z0-9]', 'k'); RCONPort = '27015' } $true)
-            return 'RCON enabled. Start the server again to turn it on. The Save and Stop buttons will then work.'
+            $n = Set-IniValues @{ RCONPassword = ([Convert]::ToBase64String($b) -replace '[^A-Za-z0-9]', 'k'); RCONPort = '27015' } $true
+            if ($n -eq 0) { return @{ ok = $false; message = 'Could not write RCON settings to the server .ini file.' } }
+            return @{ ok = $true; message = 'RCON enabled. Start the server again to turn it on. The Save and Stop buttons will then work.' }
         }
         default { throw 'Unknown action' }
     }
@@ -537,14 +552,15 @@ function Get-NextRun($cfg) {
     if ((Get-LastRun) -eq $t.ToString('yyyy-MM-dd HH:mm')) { $t = $t.AddDays(1) }
     return $t
 }
-function Finish-Restart([string]$key, [string]$why) {
+function Finish-Restart([string]$key, [string]$why, [bool]$clearExpectStop = $true) {
     if ($why) {
         Write-Audit "SCHEDULE $why"
         if ($why -match '^restart done') { }   # the "server stopped" and "server online" messages already cover this
         elseif ($why -match '^skipped') { [void](Send-Notify 'restart_skipped' "The scheduled restart was $why" $false) }
         else { [void](Send-Notify 'restart_failed' "The scheduled restart did not complete: $why" $true) }
     }
-    Set-LastRun $key; $script:ExpectStop = $null
+    Set-LastRun $key
+    if ($clearExpectStop) { $script:ExpectStop = $null }
     $script:Sched.phase = 'idle'; $script:Sched.proc = $null
 }
 function Step-Schedule([bool]$running) {
@@ -581,7 +597,7 @@ function Step-Schedule([bool]$running) {
                 if ($cfg.backup) { $b = Start-Backup; $st.proc = $b.proc; $st.t0 = $now; $st.phase = 'backup'; Write-Audit "SCHEDULE backup started: $($b.dest)" }
                 elseif ($cfg.updatemods -and $UpdateScript) { Start-ModUpdate; $st.proc = $script:UpdateProc; $st.t0 = $now; $st.phase = 'update'; Write-Audit 'SCHEDULE mod update started' }
                 else { $st.phase = 'start' }
-            } elseif (($now - $st.t0).TotalMinutes -gt 6) { Finish-Restart $st.key 'gave up: the server did not stop within 6 minutes. It was left running.' }
+            } elseif (($now - $st.t0).TotalMinutes -gt 6) { Finish-Restart $st.key 'gave up: the server did not stop within 6 minutes. It was left running.' $false }
         }
         'backup' {
             if (-not $st.proc -or $st.proc.HasExited -or ($now - $st.t0).TotalMinutes -gt 30) {
@@ -744,8 +760,14 @@ function Get-AuditLines([int]$lines, [string]$q) {
 function Get-ModNames {
     # Reads mod.info from the Steam Workshop folders on this PC. Cached for 10 minutes.
     if ($script:ModCache -and ((Get-Date) - $script:ModCacheAt).TotalMinutes -lt 10) { return $script:ModCache }
-    $roots = @(); $steamApps = (Split-Path (Split-Path $Zom -Parent) -Parent)
-    foreach ($r in @((Join-Path $steamApps 'workshop\content\108600'), (Join-Path (Split-Path $Zom -Parent) 'steamapps\workshop\content\108600'), (Join-Path $Srv 'steamapps\workshop\content\108600'))) { if ((Test-Path $r) -and ($roots -notcontains $r)) { $roots += $r } }
+    $roots = @(); $srvParent = Split-Path $Srv -Parent; $srvSteamApps = Split-Path $srvParent -Parent; $zomParent = Split-Path $Zom -Parent; $zomSteamApps = Split-Path $zomParent -Parent
+    foreach ($r in @(
+        (Join-Path $srvSteamApps 'workshop\content\108600'),
+        (Join-Path $srvParent 'steamapps\workshop\content\108600'),
+        (Join-Path $Srv 'steamapps\workshop\content\108600'),
+        (Join-Path $zomSteamApps 'workshop\content\108600'),
+        (Join-Path $zomParent 'steamapps\workshop\content\108600')
+    )) { if ($r -and (Test-Path $r) -and ($roots -notcontains $r)) { $roots += $r } }
     # Only the few folder levels where mod.info lives are checked (a full recursive scan took 30 s and froze the dashboard):
     #   <id>\mods\<Mod>\mod.info   <id>\mods\<Mod>\<version>\mod.info   <id>\<wrapper>\mods\<Mod>\...
     $mods = @{}; $items = @{}
@@ -954,12 +976,12 @@ function Invoke-Unban([string]$id) {
 # Only the value part of changed lines is rewritten; everything else stays byte for byte.
 $SandboxFile = "$Zom\Server\${ServerName}_SandboxVars.lua"
 function Get-SandboxItems([string[]]$lines) {
-    $items = New-Object System.Collections.ArrayList; $section = ''; $comm = New-Object System.Collections.ArrayList
+    $items = New-Object System.Collections.ArrayList; $section = ''; $sectionIndent = ''; $comm = New-Object System.Collections.ArrayList
     for ($i = 0; $i -lt $lines.Count; $i++) {
         $l = $lines[$i]
         if ($l -match '^\s*--\s?(.*)$') { [void]$comm.Add($matches[1]); continue }
-        if ($l -match '^ {4}([A-Za-z0-9_]+)\s*=\s*\{\s*$') { $section = $matches[1]; $comm.Clear(); continue }
-        if ($section -and $l -match '^ {4}\},?\s*$') { $section = ''; $comm.Clear(); continue }
+        if (-not $section -and $l -match '^(\s+)([A-Za-z0-9_]+)\s*=\s*\{\s*$') { $sectionIndent = $matches[1]; $section = $matches[2]; $comm.Clear(); continue }
+        if ($section -and $l -match ('^' + [regex]::Escape($sectionIndent) + '\},?\s*$')) { $section = ''; $sectionIndent = ''; $comm.Clear(); continue }
         if ($l -notmatch '^(\s+)([A-Za-z0-9_]+)\s*=\s*(.*?)(,?)\s*$') { $comm.Clear(); continue }
         $indent = $matches[1]; $name = $matches[2]; $raw = $matches[3]; $comma = $matches[4]
         $type = $null; $val = $raw
@@ -1166,7 +1188,7 @@ function Handle-Client($cl) {
             Write-Audit "INI saved $n setting(s) [$($ch.Keys -join ',')] by $($sess.user) from $remote"
             Send-Json $s 200 @{ ok = $true; message = "Saved $n setting(s). A backup of the old file was kept next to it." }; return
         }
-        if ($isPost -and $path -eq '/api/action') { Write-Audit "ACTION $($q['name']) by $($sess.user) from $remote"; Send-Json $s 200 @{ ok = $true; message = (Invoke-Action $q['name']) }; return }
+        if ($isPost -and $path -eq '/api/action') { Write-Audit "ACTION $($q['name']) by $($sess.user) from $remote"; Send-Json $s 200 (Invoke-Action $q['name']); return }
 
         if ($req.method -eq 'GET' -and $path -eq '/api/sandbox') {
             try {
@@ -1282,9 +1304,15 @@ function Handle-Client($cl) {
     }
 }
 
-$listener = New-Object Net.Sockets.TcpListener([Net.IPAddress]::Any, $Port)
-$listener.Start()
-$ips = @(Get-NetIPAddress -AddressFamily IPv4 -ErrorAction SilentlyContinue | Where-Object { $_.IPAddress -match '^(192\.168\.|100\.)' } | ForEach-Object { $_.IPAddress })
+try {
+    $listener = New-Object Net.Sockets.TcpListener([Net.IPAddress]::IPv6Any, $Port)
+    $listener.Server.DualMode = $true
+    $listener.Start()
+} catch {
+    $listener = New-Object Net.Sockets.TcpListener([Net.IPAddress]::Any, $Port)
+    $listener.Start()
+}
+$ips = @(Get-NetIPAddress -AddressFamily IPv4 -ErrorAction SilentlyContinue | Where-Object { (Test-AllowedIP $_.IPAddress) -and -not (Test-Loopback $_.IPAddress) } | ForEach-Object { $_.IPAddress })
 $urls = @("http://localhost:$Port/") + @($ips | ForEach-Object { "http://${_}:$Port/" })
 Set-Content (Join-Path $Root 'URL.txt') $urls -Encoding ASCII
 Write-Host "PZ Dashboard running on port $Port. Links are saved in $Root\URL.txt"
